@@ -312,7 +312,7 @@ export const plantsApi = {
       headers: { 'Content-Type': 'application/merge-patch+json' },
     }),
 
-  harvest: (id: string, data: { grossWeightG: number; netWeightG: number; notes?: string; harvestedAt: string }) =>
+  harvest: (id: string, data: { grossWeightG: string; netWeightG: string; notes?: string; harvestedAt: string }) =>
     http.post<HarvestRecord>(`/plants/${id}/harvest`, data, {
       headers: { 'Content-Type': 'application/json' },
     }),

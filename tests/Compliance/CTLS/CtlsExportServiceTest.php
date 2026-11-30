@@ -41,10 +41,10 @@ final class CtlsExportServiceTest extends TestCase
                 'Sales Employees' => 0,
                 'Production Employees' => 2,
                 'Other Employees' => 0,
-                'Licensed growing area' => 120.50,
-                'Licensed processing area' => 45.00,
-                'Total building(s) area' => 210.75,
-                'Licensed outdoor growing area' => 0.00,
+                'Licensed growing area' => '120.50',
+                'Licensed processing area' => '45.00',
+                'Total building(s) area' => '210.75',
+                'Licensed outdoor growing area' => '0.00',
             ],
         );
 
@@ -67,10 +67,10 @@ final class CtlsExportServiceTest extends TestCase
                 'Sales Employees' => 0,
                 'Production Employees' => 2,
                 'Other Employees' => 0,
-                'Licensed growing area' => 120.50,
-                'Licensed processing area' => 45.00,
-                'Total building(s) area' => 210.75,
-                'Licensed outdoor growing area' => 0.00,
+                'Licensed growing area' => '120.50',
+                'Licensed processing area' => '45.00',
+                'Total building(s) area' => '210.75',
+                'Licensed outdoor growing area' => '0.00',
             ],
         );
 

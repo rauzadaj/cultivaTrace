@@ -34,4 +34,27 @@ final class CtlsValueNormalizerTest extends TestCase
             'Notes' => '  ',
         ]));
     }
+
+    public function testItPreservesAnExactDecimalArea(): void
+    {
+        $normalizer = new CtlsValueNormalizer();
+
+        self::assertSame('120.50', $normalizer->normalizeRequiredDecimal('120.50', 'Licensed growing area'));
+        self::assertSame('0.01', $normalizer->normalizeRequiredDecimal('0.01', 'Licensed growing area'));
+        self::assertSame('120.00', $normalizer->normalizeRequiredDecimal(120, 'Licensed growing area'));
+    }
+
+    public function testItRejectsAreaPrecisionThatWouldRequireRounding(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        (new CtlsValueNormalizer())->normalizeRequiredDecimal('1.235', 'Licensed growing area');
+    }
+
+    public function testItRejectsBinaryFloatBeforePrecisionCanBeLost(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        (new CtlsValueNormalizer())->normalizeRequiredDecimal(1.2300000000000002, 'Licensed growing area');
+    }
 }

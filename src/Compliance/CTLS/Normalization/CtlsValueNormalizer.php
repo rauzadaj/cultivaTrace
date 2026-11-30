@@ -41,11 +41,20 @@ final class CtlsValueNormalizer
             throw new \InvalidArgumentException(sprintf('Missing required decimal value for "%s".', $field));
         }
 
-        if (!is_numeric($value)) {
+        if (!is_string($value) && !is_int($value)) {
             throw new \InvalidArgumentException(sprintf('Invalid decimal value for "%s".', $field));
         }
 
-        return number_format((float) $value, 2, '.', '');
+        // The official template requires two decimal places for areas. Refuse
+        // excess precision instead of silently applying an unapproved rounding rule.
+        $decimal = (string) $value;
+        if (!preg_match('/^\d+(?:\.\d{1,2})?$/D', $decimal)) {
+            throw new \InvalidArgumentException(sprintf('Invalid decimal value for "%s".', $field));
+        }
+
+        [$whole, $fraction] = array_pad(explode('.', $decimal, 2), 2, '');
+
+        return $whole.'.'.str_pad($fraction, 2, '0');
     }
 
     /**

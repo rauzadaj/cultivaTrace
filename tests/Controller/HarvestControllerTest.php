@@ -45,8 +45,8 @@ final class HarvestControllerTest extends ApiTestCase
         $this->authorizeClient($user);
 
         $this->apiJsonRequest('POST', sprintf('/api/plants/%s/harvest', $plant->getId()), [
-            'grossWeightG' => 120.50,
-            'netWeightG' => 95.00,
+            'grossWeightG' => '120.50',
+            'netWeightG' => '95.00',
             'harvestedAt' => '2026-03-18',
             'notes' => 'Harvest batch A',
         ]);
@@ -56,8 +56,8 @@ final class HarvestControllerTest extends ApiTestCase
         /** @var HarvestRecord|null $harvest */
         $harvest = $this->entityManager->getRepository(HarvestRecord::class)->findOneBy(['plant' => $plant]);
         self::assertNotNull($harvest);
-        self::assertSame(120.5, (float) $harvest->getGrossWeightG());
-        self::assertSame(95.0, (float) $harvest->getNetWeightG());
+        self::assertSame('120.50', $harvest->getGrossWeightG());
+        self::assertSame('95.00', $harvest->getNetWeightG());
 
         /** @var Plant $updatedPlant */
         $updatedPlant = $this->entityManager->find(Plant::class, $plant->getId());
@@ -68,6 +68,8 @@ final class HarvestControllerTest extends ApiTestCase
         $events = $this->entityManager->getRepository(PlantEvent::class)->findBy(['plant' => $plant], ['occurredAt' => 'ASC']);
         self::assertCount(1, $events);
         self::assertSame('harvest', $events[0]->getEventType());
+        self::assertSame('120.50', $events[0]->getPayload()['grossWeightG']);
+        self::assertSame('95.00', $events[0]->getPayload()['netWeightG']);
     }
 
     public function testHarvestRejectsNetWeightGreaterThanGrossWeight(): void
@@ -84,6 +86,20 @@ final class HarvestControllerTest extends ApiTestCase
         self::assertStringContainsString('Net weight', $this->client->getResponse()->getContent() ?: '');
     }
 
+    public function testHarvestRejectsJsonFloatWeight(): void
+    {
+        [$user, $plant] = $this->createHarvestFixture('PLANT-HARVEST-FLOAT');
+        $this->authorizeClient($user);
+
+        $this->apiJsonRequest('POST', sprintf('/api/plants/%s/harvest', $plant->getId()), [
+            'grossWeightG' => 1.2300000000000002,
+            'netWeightG' => '1.00',
+        ]);
+
+        $this->assertStatusCode(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertNull($this->entityManager->getRepository(HarvestRecord::class)->findOneBy(['plant' => $plant]));
+    }
+
     public function testHarvestReturnsForbiddenWhenTenantLicenseIsPending(): void
     {
         [$user, $plant] = $this->createHarvestFixture('PLANT-HARVEST-PENDING');
@@ -92,8 +108,8 @@ final class HarvestControllerTest extends ApiTestCase
         $this->authorizeClient($user);
 
         $this->apiJsonRequest('POST', sprintf('/api/plants/%s/harvest', $plant->getId()), [
-            'grossWeightG' => 120.50,
-            'netWeightG' => 95.00,
+            'grossWeightG' => '120.50',
+            'netWeightG' => '95.00',
             'harvestedAt' => '2026-03-18',
         ]);
 

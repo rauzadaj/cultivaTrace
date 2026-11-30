@@ -12,6 +12,7 @@ use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Doctrine\Orm\Filter\DateFilter;
 use ApiPlatform\Doctrine\Orm\Filter\SearchFilter;
 use App\State\HarvestRecordPatchProcessor;
+use App\ValueObject\HarvestWeight;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
@@ -29,7 +30,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'harvest_record')]
-#[Assert\Callback]
+#[Assert\Callback('validateWeights')]
 #[ApiResource(
     operations: [
         new GetCollection(
@@ -101,8 +102,8 @@ class HarvestRecord
     /** Net/gross weight ratio as a percentage */
     public function getYieldRatio(): float
     {
-        if ((float) $this->grossWeightG === 0.0) return 0.0;
-        return round((float) $this->netWeightG / (float) $this->grossWeightG * 100, 1);
+        return HarvestWeight::fromString($this->netWeightG)
+            ->yieldRatio(HarvestWeight::fromString($this->grossWeightG));
     }
 
     public function getId(): Uuid { return $this->id; }
@@ -123,9 +124,28 @@ class HarvestRecord
 
     public function validateWeights(ExecutionContextInterface $context): void
     {
-        if (isset($this->grossWeightG, $this->netWeightG)
-            && (float) $this->netWeightG > (float) $this->grossWeightG
-        ) {
+        if (!isset($this->grossWeightG, $this->netWeightG)) {
+            return;
+        }
+
+        try {
+            $gross = HarvestWeight::fromString($this->grossWeightG);
+            $net = HarvestWeight::fromString($this->netWeightG);
+        } catch (\InvalidArgumentException) {
+            // The field-level constraints and the dedicated check below report invalid values.
+            foreach (['grossWeightG', 'netWeightG'] as $field) {
+                try {
+                    HarvestWeight::fromString($this->$field);
+                } catch (\InvalidArgumentException) {
+                    $context->buildViolation('Weight must fit NUMERIC(10,2) in grams.')
+                        ->atPath($field)
+                        ->addViolation();
+                }
+            }
+            return;
+        }
+
+        if ($net->compareTo($gross) > 0) {
             $context->buildViolation('Net weight cannot exceed gross weight.')
                 ->atPath('netWeightG')
                 ->addViolation();

@@ -10,6 +10,8 @@ use App\Entity\User;
 use App\Service\Pdf\SimplePdfGenerator;
 use App\Service\Storage\ArtifactStorage;
 use App\Service\Export\SpreadsheetCell;
+use App\ValueObject\HarvestWeight;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Sensiolabs\GotenbergBundle\GotenbergPdfInterface;
 use Sensiolabs\GotenbergBundle\Processor\FileProcessor;
@@ -61,8 +63,8 @@ final class ReportingExportService
 
         $query = $this->entityManager->createQuery($dql)
             ->setParameter('tenantId', $organization->getId(), 'uuid')
-            ->setParameter('startDate', $startDate)
-            ->setParameter('endDate', $endDate);
+            ->setParameter('startDate', $startDate, Types::DATE_IMMUTABLE)
+            ->setParameter('endDate', $endDate, Types::DATE_IMMUTABLE);
 
         if ($farmId !== null) {
             $query->setParameter('farmId', $farmId, 'uuid');
@@ -76,8 +78,8 @@ final class ReportingExportService
 
         $summary = [
             'harvestCount' => count($rows),
-            'grossWeightG' => round(array_sum(array_map(static fn (array $row): float => (float) $row['grossWeightG'], $rows)), 2),
-            'netWeightG' => round(array_sum(array_map(static fn (array $row): float => (float) $row['netWeightG'], $rows)), 2),
+            'grossWeightG' => $this->sumHarvestWeights($rows, 'grossWeightG'),
+            'netWeightG' => $this->sumHarvestWeights($rows, 'netWeightG'),
         ];
 
         $fileName = sprintf('harvest-summary-%s-%s.pdf', $organization->getId(), Uuid::v4());
@@ -183,6 +185,17 @@ final class ReportingExportService
     }
 
     /** @param list<array<string, mixed>> $rows */
+    private function sumHarvestWeights(array $rows, string $field): string
+    {
+        $weights = array_map(
+            static fn (array $row): HarvestWeight => HarvestWeight::fromString((string) $row[$field]),
+            $rows,
+        );
+
+        return HarvestWeight::formatCents(HarvestWeight::sumCents($weights));
+    }
+
+    /** @param list<array<string, mixed>> $rows */
     private function writeCsv(string $absolutePath, array $rows): void
     {
         $handle = fopen($absolutePath, 'wb');
@@ -249,7 +262,7 @@ final class ReportingExportService
 
     /**
      * @param array{dateFrom: string, dateTo: string, farmId?: string|null, roomId?: string|null} $filters
-     * @param array{harvestCount: int, grossWeightG: float, netWeightG: float} $summary
+     * @param array{harvestCount: int, grossWeightG: string, netWeightG: string} $summary
      * @param list<array<string, mixed>> $rows
      * @return list<string>
      */
@@ -260,8 +273,8 @@ final class ReportingExportService
             $organization->getName(),
             sprintf('Periode: %s -> %s', $filters['dateFrom'], $filters['dateTo']),
             sprintf('Recoltes: %d', $summary['harvestCount']),
-            sprintf('Poids brut total: %.2f g', $summary['grossWeightG']),
-            sprintf('Poids net total: %.2f g', $summary['netWeightG']),
+            sprintf('Poids brut total: %s g', $summary['grossWeightG']),
+            sprintf('Poids net total: %s g', $summary['netWeightG']),
             '',
             'Details',
         ];
