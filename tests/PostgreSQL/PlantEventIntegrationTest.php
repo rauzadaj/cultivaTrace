@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\PostgreSQL;
 
+use App\Command\VerifyPlantEventChainsCommand;
 use App\Entity\{Farm, Organization, Plant, PlantEvent, Room, User};
 use App\Enum\RoomType;
 use App\Repository\PlantEventRepository;
@@ -13,6 +14,8 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Process\InputStream;
 
@@ -47,6 +50,54 @@ final class PlantEventIntegrationTest extends KernelTestCase
         [$plant, $user] = $this->fixture();
         $event = $this->repository()->appendEvent($plant, 'note', $user, ['message' => 'insert']);
         self::assertSame(1, (int) $db->fetchOne('SELECT count(*) FROM plant_event WHERE id = ?', [(string) $event->getId()]));
+    }
+
+    public function testAuditCommandReportsAnUnverifiableChainAndChecksOtherTenants(): void
+    {
+        [$legacyPlant, $legacyUser] = $this->fixture();
+        [$validPlant, $validUser] = $this->fixture();
+        if (strcmp((string) $legacyPlant->getId(), (string) $validPlant->getId()) > 0) {
+            [$legacyPlant, $validPlant] = [$validPlant, $legacyPlant];
+            [$legacyUser, $validUser] = [$validUser, $legacyUser];
+        }
+        $validPlantId = (string) $validPlant->getId();
+        $this->repository()->appendEvent($validPlant, 'note', $validUser, ['message' => 'valid']);
+        $legacy = (new PlantEvent())
+            ->setPlant($legacyPlant)
+            ->setUser($legacyUser)
+            ->setTenantId($legacyPlant->getTenantId())
+            ->setEventType('note')
+            ->setPayload(['quantity' => 1, 'unit' => 'g', 'message' => 'private legacy payload']);
+        // Simulate a pre-JSONB signature that used the original insertion order.
+        $legacy->setHashSelf($this->chain()->computeHash($legacy, $legacy->getHashPrevious()));
+        $this->em->persist($legacy);
+        $this->em->flush();
+
+        $legacyId = (string) $legacy->getId();
+        $db = $this->em->getConnection();
+        $before = $db->fetchAssociative('SELECT * FROM plant_event WHERE id = ?', [$legacyId]);
+        $chains = (int) $db->fetchOne('SELECT count(DISTINCT plant_id) FROM plant_event');
+        $tester = new CommandTester(new VerifyPlantEventChainsCommand($this->em, $this->chain()));
+
+        self::assertSame(Command::FAILURE, $tester->execute([]));
+        $display = $tester->getDisplay();
+        self::assertStringContainsString(sprintf('Unverifiable chain: plant=%s event=%s', $legacyPlant->getId(), $legacyId), $display);
+        self::assertStringContainsString(sprintf('Chains checked: %d.', $chains), $display);
+        self::assertStringNotContainsString($validPlantId, $display);
+        self::assertMatchesRegularExpression('/Events verified: [1-9][0-9]*\./', $display);
+        self::assertStringNotContainsString('private legacy payload', $display);
+        self::assertStringNotContainsString($legacy->getHashSelf(), $display);
+        self::assertSame($before, $db->fetchAssociative('SELECT * FROM plant_event WHERE id = ?', [$legacyId]));
+    }
+
+    public function testAuditCommandRejectsAnActiveTenantFilter(): void
+    {
+        $filter = $this->em->getFilters()->enable('tenant_filter');
+        $tester = new CommandTester(new VerifyPlantEventChainsCommand($this->em, $this->chain()));
+
+        self::assertSame(Command::FAILURE, $tester->execute([]));
+        self::assertStringContainsString('Audit refused: the tenant filter is active.', $tester->getDisplay());
+        self::assertSame($filter, $this->em->getFilters()->getFilter('tenant_filter'));
     }
 
     public static function mutations(): iterable
