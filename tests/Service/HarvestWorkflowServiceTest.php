@@ -44,7 +44,7 @@ final class HarvestWorkflowServiceTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageMatches('/grossWeightG.*required/');
 
-        $this->service->harvest($this->activePlant(), new User(), ['netWeightG' => 50.0]);
+        $this->service->harvest($this->activePlant(), new User(), ['netWeightG' => '50.00']);
     }
 
     public function testMissingNetWeightThrows(): void
@@ -52,7 +52,7 @@ final class HarvestWorkflowServiceTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageMatches('/netWeightG.*required/');
 
-        $this->service->harvest($this->activePlant(), new User(), ['grossWeightG' => 100.0]);
+        $this->service->harvest($this->activePlant(), new User(), ['grossWeightG' => '100.00']);
     }
 
     public function testZeroGrossWeightThrows(): void
@@ -68,7 +68,7 @@ final class HarvestWorkflowServiceTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageMatches('/grossWeightG.*strictly positive/');
 
-        $this->service->harvest($this->activePlant(), new User(), ['grossWeightG' => -10.0, 'netWeightG' => 5.0]);
+        $this->service->harvest($this->activePlant(), new User(), ['grossWeightG' => '-10.00', 'netWeightG' => '5.00']);
     }
 
     public function testZeroNetWeightThrows(): void
@@ -76,7 +76,7 @@ final class HarvestWorkflowServiceTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageMatches('/netWeightG.*strictly positive/');
 
-        $this->service->harvest($this->activePlant(), new User(), ['grossWeightG' => 100.0, 'netWeightG' => 0]);
+        $this->service->harvest($this->activePlant(), new User(), ['grossWeightG' => '100.00', 'netWeightG' => 0]);
     }
 
     public function testNetWeightExceedsGrossWeightThrows(): void
@@ -84,7 +84,7 @@ final class HarvestWorkflowServiceTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageMatches('/[Nn]et weight.*exceed.*gross/');
 
-        $this->service->harvest($this->activePlant(), new User(), ['grossWeightG' => 80.0, 'netWeightG' => 100.0]);
+        $this->service->harvest($this->activePlant(), new User(), ['grossWeightG' => '80.00', 'netWeightG' => '100.00']);
     }
 
     public function testNonNumericWeightThrows(): void
@@ -92,7 +92,41 @@ final class HarvestWorkflowServiceTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessageMatches('/strictly positive/');
 
-        $this->service->harvest($this->activePlant(), new User(), ['grossWeightG' => 'abc', 'netWeightG' => 50.0]);
+        $this->service->harvest($this->activePlant(), new User(), ['grossWeightG' => 'abc', 'netWeightG' => '50.00']);
+    }
+
+    public function testNetExceedingGrossByOneCentThrowsBeforeTransaction(): void
+    {
+        $this->em->expects(self::never())->method('beginTransaction');
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Net weight cannot exceed gross weight');
+
+        $this->service->harvest($this->activePlant(), new User(), [
+            'grossWeightG' => '10000000.01',
+            'netWeightG' => '10000000.02',
+        ]);
+    }
+
+    public function testExcessScaleIsRejectedBeforeTransaction(): void
+    {
+        $this->em->expects(self::never())->method('beginTransaction');
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->service->harvest($this->activePlant(), new User(), [
+            'grossWeightG' => '1.001',
+            'netWeightG' => '1.00',
+        ]);
+    }
+
+    public function testJsonFloatWithHiddenExcessPrecisionIsRejected(): void
+    {
+        /** @var array<string, mixed> $payload */
+        $payload = json_decode('{"grossWeightG":1.2300000000000002,"netWeightG":"1.00"}', true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsFloat($payload['grossWeightG']);
+        $this->em->expects(self::never())->method('beginTransaction');
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->service->harvest($this->activePlant(), new User(), $payload);
     }
 
     public function testHarvestOnInactivePlantThrows(): void
@@ -102,7 +136,7 @@ final class HarvestWorkflowServiceTest extends TestCase
         $plant = $this->activePlant();
         $plant->setStatus(PlantStatus::HARVESTED);
 
-        $this->service->harvest($plant, new User(), ['grossWeightG' => 100.0, 'netWeightG' => 80.0]);
+        $this->service->harvest($plant, new User(), ['grossWeightG' => '100.00', 'netWeightG' => '80.00']);
     }
 
     public function testValidHarvestReturnsRecord(): void
@@ -116,7 +150,7 @@ final class HarvestWorkflowServiceTest extends TestCase
         $result = $this->service->harvest(
             $this->activePlant(),
             new User(),
-            ['grossWeightG' => 120.5, 'netWeightG' => 95.2],
+            ['grossWeightG' => '120.5', 'netWeightG' => '95.2'],
         );
 
         self::assertInstanceOf(HarvestRecord::class, $result);

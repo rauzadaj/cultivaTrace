@@ -11,6 +11,7 @@ use Doctrine\DBAL\LockMode;
 use App\Enum\PlantStage;
 use App\Enum\PlantStatus;
 use App\Repository\PlantEventRepository;
+use App\ValueObject\HarvestWeight;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class HarvestWorkflowService
@@ -49,15 +50,29 @@ final readonly class HarvestWorkflowService
             throw new \InvalidArgumentException('grossWeightG and netWeightG are required');
         }
 
-        if (!is_numeric($grossWeight) || (float) $grossWeight <= 0) {
+        try {
+            $gross = is_string($grossWeight) || is_int($grossWeight)
+                ? HarvestWeight::fromString((string) $grossWeight)
+                : null;
+        } catch (\InvalidArgumentException) {
+            $gross = null;
+        }
+        if ($gross === null || $gross->cents() <= 0) {
             throw new \InvalidArgumentException('grossWeightG must be a strictly positive number');
         }
 
-        if (!is_numeric($netWeight) || (float) $netWeight <= 0) {
+        try {
+            $net = is_string($netWeight) || is_int($netWeight)
+                ? HarvestWeight::fromString((string) $netWeight)
+                : null;
+        } catch (\InvalidArgumentException) {
+            $net = null;
+        }
+        if ($net === null || $net->cents() <= 0) {
             throw new \InvalidArgumentException('netWeightG must be a strictly positive number');
         }
 
-        if ((float) $netWeight > (float) $grossWeight) {
+        if ($net->compareTo($gross) > 0) {
             throw new \InvalidArgumentException('Net weight cannot exceed gross weight');
         }
 

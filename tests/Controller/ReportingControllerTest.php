@@ -41,11 +41,21 @@ final class ReportingControllerTest extends ApiTestCase
         $harvest = new HarvestRecord();
         $harvest->setTenantId($admin->getOrganization()->getId());
         $harvest->setPlant($plant);
-        $harvest->setGrossWeightG('120.50');
-        $harvest->setNetWeightG('95.20');
+        $harvest->setGrossWeightG('0.01');
+        $harvest->setNetWeightG('0.01');
         $harvest->setHarvestedBy($admin);
         $harvest->setHarvestedAt(new \DateTimeImmutable('2026-04-01'));
         $this->entityManager->persist($harvest);
+
+        $secondPlant = $this->createPlant($room, $admin, $plant->getStrain(), rfidTag: 'PLANT-RPT-2');
+        $secondHarvest = new HarvestRecord();
+        $secondHarvest->setTenantId($admin->getOrganization()->getId());
+        $secondHarvest->setPlant($secondPlant);
+        $secondHarvest->setGrossWeightG('0.02');
+        $secondHarvest->setNetWeightG('0.02');
+        $secondHarvest->setHarvestedBy($admin);
+        $secondHarvest->setHarvestedAt(new \DateTimeImmutable('2026-04-01'));
+        $this->entityManager->persist($secondHarvest);
         $this->entityManager->flush();
 
         $this->authorizeClient($admin);
@@ -56,14 +66,13 @@ final class ReportingControllerTest extends ApiTestCase
             'roomId' => (string) $room->getId(),
         ]);
 
-        $statusCode = $this->client->getResponse()->getStatusCode();
-        if ($statusCode >= 500) {
-            self::markTestSkipped('Gotenberg service is not available in this environment.');
-        }
         $this->assertStatusCode(Response::HTTP_CREATED);
         $payload = json_decode($this->client->getResponse()->getContent() ?: '{}', true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('harvest_summary', $payload['type']);
         self::assertSame('pdf', $payload['format']);
+        self::assertSame(2, $payload['summary']['harvestCount']);
+        self::assertSame('0.03', $payload['summary']['grossWeightG']);
+        self::assertSame('0.03', $payload['summary']['netWeightG']);
 
         $this->client->request('GET', '/api/reporting/exports');
         $this->assertStatusCode(Response::HTTP_OK);
