@@ -32,7 +32,7 @@ RUN if [ "$INSTALL_DEV_DEPENDENCIES" = "1" ]; then \
       composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts; \
     fi
 
-FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS frontend_build
+FROM node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS frontend_build
 
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
