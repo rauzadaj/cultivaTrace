@@ -1,4 +1,4 @@
-FROM php:8.4-fpm@sha256:89598ce2b089ebe8dd3772f7188a2d47300145fbcea6578de2db96c8e8f026bb AS php_base
+FROM php:8.6-fpm@sha256:df9ead21fc3a43c80587a5461db3b859b0f6e3effe5da33a22fc762d5d8a4364 AS php_base
 
 # Symfony 8.1 requires PHP >= 8.4.1; keep current 8.4 security patches.
 RUN php -r 'if (PHP_VERSION_ID < 80401) { exit(1); }'
