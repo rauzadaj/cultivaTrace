@@ -1,5 +1,8 @@
 FROM php:8.4-fpm AS php_base
 
+# ISSUE-257 NEGATIVE PROOF: this branch must never be merged.
+RUN false
+
 # Symfony 8.1 requires PHP >= 8.4.1; keep current 8.4 security patches.
 RUN php -r 'if (PHP_VERSION_ID < 80401) { exit(1); }'
 
