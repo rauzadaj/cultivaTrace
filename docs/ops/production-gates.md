@@ -35,6 +35,15 @@ Les tables SQL `sensor_reading` et `effect_outbox` restent exclues du schéma OR
 par la configuration existante. Les tests PostgreSQL spécifiques restent requis
 pour leurs invariants et les triggers append-only.
 
+L'activation du contrôle a révélé quatorze différences dans le schéma historique.
+Les métadonnées déclarent désormais explicitement les colonnes JSONB déjà migrées,
+l'index partiel des fermes archivées et les defaults du registre Health Canada.
+La migration `Version20261204000100` aligne uniquement l'identifiant de ce registre
+de `SERIAL` vers `IDENTITY`, en conservant les lignes et le compteur de séquence.
+Elle prend un verrou exclusif sur le registre pendant sa transaction ; prévoir
+ce verrou dans le job de migration. Le calcul du prochain ID tient compte des
+numéros déjà alloués, même si leurs lignes ont été supprimées.
+
 ## Limites de la preuve
 
 Le workflow image conserve pendant sept jours une archive de l'image testée,
@@ -45,6 +54,24 @@ La protection de branche ne prouve pas à elle seule chaque scénario de panne.
 La qualification doit injecter des régressions dans une PR de test non fusionnée,
 constater l'échec des checks obligatoires et le blocage de la fusion, puis retirer
 les régressions. Conserver les liens des exécutions comme preuves.
+
+Qualification du 4 décembre 2026 dans la PR temporaire
+[#311](https://github.com/rauzadaj/cultivaTrace/pull/311), non fusionnée :
+
+| Régression volontaire | Preuve d'échec |
+| --- | --- |
+| Assertion PHPUnit | [Symfony](https://github.com/rauzadaj/cultivaTrace/actions/runs/47347652303) |
+| Assertion Vitest | [Frontend](https://github.com/rauzadaj/cultivaTrace/actions/runs/47347652181) |
+| Construction Docker (`RUN false`) | [Image](https://github.com/rauzadaj/cultivaTrace/actions/runs/47347652254) |
+| Migration levant une exception | [PostgreSQL](https://github.com/rauzadaj/cultivaTrace/actions/runs/47348013643) |
+
+Pour le commit `1bcc0ea`, GitHub renvoyait `isDraft=false` et
+`mergeStateStatus=BLOCKED`. Les erreurs volontaires ne font pas partie de la PR
+d'implémentation. Le premier smoke positif de l'image est consultable
+[ici](https://github.com/rauzadaj/cultivaTrace/actions/runs/47347175774).
+Le commit `31f3ef6` a ensuite retiré les trois premières erreurs et injecté
+uniquement l'échec de migration ; le gate PostgreSQL a échoué et la PR est restée
+`BLOCKED`. La PR de qualification a été fermée sans fusion.
 
 Railway reconstruit actuellement l'image depuis le dépôt. Tester une image en CI
 ne garantit donc pas encore que Railway déploie exactement cet artefact.

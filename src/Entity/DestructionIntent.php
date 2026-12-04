@@ -95,7 +95,7 @@ class DestructionIntent
     private ?string $nonCannabisRatio = null;
 
     /** @var list<string>|null */
-    #[ORM\Column(type: 'json', nullable: true)]
+    #[ORM\Column(type: 'json', nullable: true, options: ['jsonb' => true])]
     #[Groups(['destruction:read'])]
     private ?array $photoUrls = null;
 

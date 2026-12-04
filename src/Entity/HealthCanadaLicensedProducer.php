@@ -30,14 +30,14 @@ class HealthCanadaLicensedProducer
     #[ORM\Column(length: 255)]
     private string $companyName;
 
-    #[ORM\Column(length: 128)]
+    #[ORM\Column(length: 128, options: ['default' => ''])]
     private string $licenseType = '';
 
     /** active | suspended | expired | cancelled */
-    #[ORM\Column(length: 32)]
+    #[ORM\Column(length: 32, options: ['default' => 'active'])]
     private string $status = 'active';
 
-    #[ORM\Column(length: 64)]
+    #[ORM\Column(length: 64, options: ['default' => ''])]
     private string $province = '';
 
     #[ORM\Column(type: 'date_immutable', nullable: true)]
@@ -46,7 +46,7 @@ class HealthCanadaLicensedProducer
     #[ORM\Column(type: 'date_immutable', nullable: true)]
     private ?\DateTimeImmutable $expiresAt = null;
 
-    #[ORM\Column(type: 'datetime_immutable')]
+    #[ORM\Column(type: 'datetime_immutable', options: ['default' => 'now()'])]
     private \DateTimeImmutable $syncedAt;
 
     public function __construct()

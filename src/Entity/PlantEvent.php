@@ -88,7 +88,7 @@ class PlantEvent
      * - destruction_confirmed: {"gross_weight_g": 100, "non_cannabis_ratio": 0.55}
      */
     /** @var array<string, mixed>|null */
-    #[ORM\Column(type: Types::JSON, nullable: true)]
+    #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
     #[Groups(['plant_event:read'])]
     private ?array $payload = null;
 
@@ -97,7 +97,7 @@ class PlantEvent
     private ?string $notes = null;
 
     /** @var list<string>|null */
-    #[ORM\Column(type: Types::JSON, nullable: true)]
+    #[ORM\Column(type: Types::JSON, nullable: true, options: ['jsonb' => true])]
     #[Groups(['plant_event:read'])]
     private ?array $photoUrls = null;
 
