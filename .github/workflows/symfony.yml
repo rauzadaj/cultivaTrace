@@ -50,7 +50,7 @@ jobs:
         extensions: sodium, pdo_pgsql, pgsql, pdo_sqlite, sqlite3, fileinfo
         tools: composer:v2
         coverage: none
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Copy .env.test.local
       run: php -r "file_exists('.env.test.local') || copy('.env.test', '.env.test.local');"
     - name: Cache Composer packages
