@@ -89,7 +89,7 @@ class Strain
      * }
      */
     /** @var array<string, mixed>|null */
-    #[ORM\Column(type: 'json', nullable: true)]
+    #[ORM\Column(type: 'json', nullable: true, options: ['jsonb' => true])]
     private ?array $growParams = null;
 
     #[ORM\Column(type: 'text', nullable: true)]

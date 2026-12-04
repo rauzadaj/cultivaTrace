@@ -32,7 +32,7 @@ class OrganizationInvitation
     private string $email = '';
 
     /** @var list<string> */
-    #[ORM\Column]
+    #[ORM\Column(type: 'json', options: ['jsonb' => true])]
     private array $roles = [];
 
     #[ORM\Column(length: 64)]

@@ -112,7 +112,7 @@ class Sensor
      * Seuils d'alerte — voir format dans le docblock de la classe
      */
     /** @var array<string, mixed>|null */
-    #[ORM\Column(type: 'json', nullable: true)]
+    #[ORM\Column(type: 'json', nullable: true, options: ['jsonb' => true])]
     private ?array $thresholds = null;
 
     public function __construct()

@@ -13,3 +13,10 @@ tests/
 docker-compose.yml
 README.md
 AGENTS.md
+
+vendor/
+work/
+outputs/
+.env.local.php
+frontend/.env.local
+frontend/.env.*.local

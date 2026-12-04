@@ -20,6 +20,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'farm')]
+#[ORM\Index(name: 'idx_farm_archived_at', columns: ['archived_at'], options: ['where' => '(archived_at IS NOT NULL)'])]
 #[ORM\Index(name: 'IDX_54C1B93E2C2AC5D3', columns: ['tenant_id'])]
 #[ORM\Index(name: 'IDX_54C1B93E32C8A3DE', columns: ['organization_id'])]
 #[ApiResource(

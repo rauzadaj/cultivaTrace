@@ -1,0 +1,40 @@
+name: Production image
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production-image:
+    name: Production image smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image once
+        run: docker build --target prod --tag cultivatrace:ci --iidfile image-id.txt .
+      - name: Boot production entrypoint and verify API and frontend
+        run: bash bin/ci/smoke-production-image.sh "$(cat image-id.txt)"
+      - name: Export the tested image
+        run: |
+          docker image save cultivatrace:ci | gzip > production-image.tar.gz
+          sha256sum production-image.tar.gz > production-image.tar.gz.sha256
+          printf '%s\n' "$GITHUB_SHA" > source-sha.txt
+      - name: Retain tested image for explicit promotion
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-image-${{ github.sha }}
+          path: |
+            production-image.tar.gz
+            production-image.tar.gz.sha256
+            image-id.txt
+            source-sha.txt
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error

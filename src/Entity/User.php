@@ -23,7 +23,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private ?string $email = null;
 
     /** @var list<string> */
-    #[ORM\Column]
+    #[ORM\Column(type: 'json', options: ['jsonb' => true])]
     private array $roles = [];
 
     #[ORM\ManyToOne(targetEntity: Organization::class, inversedBy: 'users')]

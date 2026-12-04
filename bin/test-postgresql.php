@@ -132,6 +132,7 @@ try {
     // Preserve main's fresh-install and populated legacy upgrade coverage.
     [$freshUrl, $freshEnv] = $createDatabase();
     $migrate($freshEnv);
+    $run([PHP_BINARY, 'bin/console', 'doctrine:schema:validate', '--env=test', '--verbose'], $freshEnv);
     verifyFreshSchema(DriverManager::getConnection($parser->parse($freshUrl)));
 
     [$legacyUrl, $legacyEnv] = $createDatabase();
@@ -175,11 +176,17 @@ try {
     [$previousUrl, $previousEnv] = $createDatabase();
     $previousDb = DriverManager::getConnection($parser->parse($previousUrl));
     $migrate($previousEnv, 'DoctrineMigrations\\Version20260602000000');
+    $previousDb->executeStatement("INSERT INTO health_canada_registry (id, license_number, company_name) VALUES (500, 'HC-MIGRATION', 'Registry fixture')");
+    // Sequence high-water mark exceeds remaining rows, as after deleting a producer.
+    $previousDb->executeStatement("SELECT setval('health_canada_registry_id_seq', 900, true)");
     $previousDb->executeStatement("INSERT INTO organization (id, name, country, plan, license_status, created_at) VALUES ('11111111-1111-4111-8111-111111111111', 'Latest-1 fixture', 'FR', 'growth', 'active', NOW())");
     $previousDb->executeStatement("INSERT INTO genetic (id, code, name, metadata) VALUES ('01AAAAAAAAAAAAAAAAAAAAAAAA', 'latest-genetic', 'Latest genetic', '{}')");
     $previousDb->executeStatement("INSERT INTO crop (id, genetic_id, batch_code, display_name, current_stage, seeded_at, tenant_id) VALUES ('01BBBBBBBBBBBBBBBBBBBBBBBB', '01AAAAAAAAAAAAAAAAAAAAAAAA', 'latest-crop', 'Latest crop', 'seedling', NOW(), '11111111-1111-4111-8111-111111111111')");
     $previousDb->executeStatement("INSERT INTO journal_entry (id, crop_id, type, occurred_at, metadata, tenant_id) VALUES ('01CCCCCCCCCCCCCCCCCCCCCCCC', '01BBBBBBBBBBBBBBBBBBBBBBBB', 'observation', NOW(), '{}', '11111111-1111-4111-8111-111111111111')");
     $migrate($previousEnv);
+    $check((int) $previousDb->fetchOne("SELECT id FROM health_canada_registry WHERE license_number = 'HC-MIGRATION'"), 500, 'registry row preservation');
+    $check((int) $previousDb->fetchOne("INSERT INTO health_canada_registry (license_number, company_name) VALUES ('HC-AFTER-UPGRADE', 'After upgrade') RETURNING id"), 901, 'registry identity preserves sequence high-water mark');
+    $check($previousDb->fetchOne("SELECT attidentity FROM pg_attribute WHERE attrelid = 'health_canada_registry'::regclass AND attname = 'id'"), 'd', 'registry uses BY DEFAULT identity');
     $check($previousDb->fetchOne("SELECT plan FROM organization WHERE name = 'Latest-1 fixture'"), 'growth', 'latest-1 organization preservation');
     $check($previousDb->fetchOne("SELECT tenant_id FROM crop WHERE batch_code = 'latest-crop'"), $tenant, 'latest-1 crop preservation');
     $check($previousDb->fetchOne("SELECT tenant_id FROM journal_entry WHERE id = '01CCCCCCCCCCCCCCCCCCCCCCCC'"), $tenant, 'latest-1 journal preservation');
@@ -189,6 +196,16 @@ try {
     $assertJournalAppendOnly($previousDb);
     $assertNoNullTenants($previousDb);
     echo "Latest-1 populated upgrade preserved tenant data, constraints and append-only trigger.\n";
+
+    $migrate($previousEnv, 'DoctrineMigrations\\Version20261118000000');
+    $check((int) $previousDb->fetchOne("SELECT id FROM health_canada_registry WHERE license_number = 'HC-MIGRATION'"), 500, 'registry rollback row preservation');
+    $check($previousDb->fetchOne("SELECT attidentity FROM pg_attribute WHERE attrelid = 'health_canada_registry'::regclass AND attname = 'id'"), '', 'registry rollback restores SERIAL');
+    $check((int) $previousDb->fetchOne("INSERT INTO health_canada_registry (license_number, company_name) VALUES ('HC-AFTER-ROLLBACK', 'After rollback') RETURNING id"), 902, 'registry rollback preserves sequence high-water mark');
+    $migrate($previousEnv);
+    $check((int) $previousDb->fetchOne("SELECT id FROM health_canada_registry WHERE license_number = 'HC-MIGRATION'"), 500, 'registry re-upgrade row preservation');
+    $check($previousDb->fetchOne("SELECT attidentity FROM pg_attribute WHERE attrelid = 'health_canada_registry'::regclass AND attname = 'id'"), 'd', 'registry re-upgrade restores BY DEFAULT identity');
+    $check((int) $previousDb->fetchOne("INSERT INTO health_canada_registry (license_number, company_name) VALUES ('HC-AFTER-REUPGRADE', 'After re-upgrade') RETURNING id"), 903, 'registry re-upgrade preserves sequence high-water mark');
+    echo "Registry identity rollback and re-upgrade preserved IDs and sequence high-water marks.\n";
 
     $run([PHP_BINARY, 'bin/phpunit', '-c', 'phpunit.postgresql.xml.dist', ...array_slice($argv, 1)], $validEnv);
 } finally {
@@ -224,10 +241,14 @@ function verifyFreshSchema(\Doctrine\DBAL\Connection $connection): void
             throw new RuntimeException('Fresh migration did not install the PlantEvent append-only trigger.');
         }
         $latest = $connection->fetchOne('SELECT version FROM doctrine_migration_versions ORDER BY version DESC LIMIT 1');
-        if ($latest !== 'DoctrineMigrations\\Version20261118000000') {
+        if ($latest !== 'DoctrineMigrations\\Version20261204000100') {
             throw new RuntimeException(sprintf('Fresh migration stopped at unexpected migration %s.', (string) $latest));
         }
         echo "Empty database migrated to the latest schema successfully.\n";
+        $firstRegistryId = (int) $connection->fetchOne("INSERT INTO health_canada_registry (license_number, company_name) VALUES ('HC-FRESH-FIRST', 'First producer') RETURNING id");
+        if ($firstRegistryId !== 1) {
+            throw new RuntimeException(sprintf('Fresh registry identity expected first ID 1, got %d.', $firstRegistryId));
+        }
     } finally {
         $connection->close();
     }
@@ -268,7 +289,7 @@ function verifyUpgradeFixture(\Doctrine\DBAL\Connection $connection): void
     }
 
     $latest = $connection->fetchOne('SELECT version FROM doctrine_migration_versions ORDER BY version DESC LIMIT 1');
-    if ($latest !== 'DoctrineMigrations\\Version20261118000000') {
+    if ($latest !== 'DoctrineMigrations\\Version20261204000100') {
         throw new RuntimeException(sprintf('Upgrade stopped at unexpected migration %s.', (string) $latest));
     }
     echo "Upgrade preserved tenant data and append-only protections; all tenant_id values are non-null.\n";
