@@ -1,6 +1,6 @@
 services:
   postgres-tests:
-    image: postgres:16
+    image: postgres:19
     environment:
       POSTGRES_USER: cultivatrace_test
       POSTGRES_PASSWORD: local-integration-only
