@@ -58,7 +58,7 @@ EOF
 docker network create "$network" >/dev/null
 docker run -d --name "$database" --network "$network" --network-alias database \
   -e POSTGRES_DB=cultivatrace -e POSTGRES_USER=cultiva \
-  -e POSTGRES_PASSWORD=ci-only-password postgres:16 >/dev/null
+  -e POSTGRES_PASSWORD=ci-only-password postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a >/dev/null
 docker run -d --name "$application" --network "$network" \
   --env-file "$scratch/runtime.env" -p 127.0.0.1::80 "$image" >/dev/null
 port="$(docker port "$application" 80/tcp | cut -d: -f2)"

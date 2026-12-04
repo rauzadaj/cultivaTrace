@@ -15,10 +15,16 @@ jobs:
     name: Production image smoke
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      artifact-id: ${{ steps.tested-image.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Verify image pins and promotion guards
+        run: |
+          python3 bin/ci/check-image-pins.py
+          python3 bin/ci/test_publish_tested_image.py
       - name: Build production image once
-        run: docker build --target prod --tag cultivatrace:ci --iidfile image-id.txt .
+        run: docker build --target prod --tag cultivatrace:ci --label org.opencontainers.image.source=https://github.com/rauzadaj/cultivaTrace --label org.opencontainers.image.revision="$GITHUB_SHA" --iidfile image-id.txt .
       - name: Boot production entrypoint and verify API and frontend
         run: bash bin/ci/smoke-production-image.sh "$(cat image-id.txt)"
       - name: Export the tested image
@@ -27,7 +33,8 @@ jobs:
           sha256sum production-image.tar.gz > production-image.tar.gz.sha256
           printf '%s\n' "$GITHUB_SHA" > source-sha.txt
       - name: Retain tested image for explicit promotion
-        uses: actions/upload-artifact@v4
+        id: tested-image
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: production-image-${{ github.sha }}
           path: |
@@ -37,4 +44,36 @@ jobs:
             source-sha.txt
           retention-days: 7
           compression-level: 0
+          if-no-files-found: error
+
+  publish-tested-image:
+    name: Publish tested production image
+    needs: production-image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'rauzadaj/cultivaTrace'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Download this run's tested image
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.production-image.outputs.artifact-id }}
+          merge-multiple: true
+          path: tested-image
+      - name: Publish and verify the exact tested image
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          TESTED_ARTIFACT_ID: ${{ needs.production-image.outputs.artifact-id }}
+        run: bash bin/ci/publish-tested-image.sh tested-image
+      - name: Retain release descriptor
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: production-release-${{ github.sha }}
+          path: tested-image/release.json
+          retention-days: 90
           if-no-files-found: error
