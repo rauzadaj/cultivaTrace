@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_DB: cultivatrace
           POSTGRES_USER: cultiva
@@ -32,7 +32,7 @@ jobs:
           --health-timeout=5s
           --health-retries=5
       gotenberg:
-        image: gotenberg/gotenberg:8
+        image: gotenberg/gotenberg:8@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996
         ports:
           - 3000:3000
     env:

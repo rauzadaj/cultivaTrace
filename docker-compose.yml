@@ -28,7 +28,7 @@ services:
       start_period: 20s
 
   web:
-    image: nginx:1.27-alpine
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     container_name: cultivatrace_web
     restart: unless-stopped
     depends_on:
@@ -50,7 +50,7 @@ services:
       start_period: 20s
 
   db:
-    image: postgres:13
+    image: postgres:13@sha256:4689940c683801b4ab839ab3b0a0a3555a5fe425371422310944e89eca7d8068
     container_name: cultivatrace_db
     restart: unless-stopped
     environment:
@@ -64,12 +64,12 @@ services:
 
 ###> sensiolabs/gotenberg-bundle ###
   gotenberg:
-    image: 'gotenberg/gotenberg:8'
+    image: 'gotenberg/gotenberg:8@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996'
 ###< sensiolabs/gotenberg-bundle ###
 
 ###> symfony/mercure-bundle ###
   mercure:
-    image: dunglas/mercure
+    image: dunglas/mercure:latest@sha256:d052b374f024754f2e66dcba74bc347cc1d7e453918df5fb728a5eee3ec3b3f1
     restart: unless-stopped
     environment:
       SERVER_NAME: ':80'
