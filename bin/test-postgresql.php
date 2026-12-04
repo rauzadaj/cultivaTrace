@@ -132,7 +132,7 @@ try {
     // Preserve main's fresh-install and populated legacy upgrade coverage.
     [$freshUrl, $freshEnv] = $createDatabase();
     $migrate($freshEnv);
-    $run([PHP_BINARY, 'bin/console', 'doctrine:schema:validate', '--env=test'], $freshEnv);
+    $run([PHP_BINARY, 'bin/console', 'doctrine:schema:validate', '--env=test', '--verbose'], $freshEnv);
     verifyFreshSchema(DriverManager::getConnection($parser->parse($freshUrl)));
 
     [$legacyUrl, $legacyEnv] = $createDatabase();

@@ -12,7 +12,9 @@ Checks GitHub Actions obligatoires :
 - `symfony-tests` : PHPStan, tests rapides, migrations et intégration PostgreSQL ;
 - `frontend-unit` : typage, tests unitaires et build ;
 - `playwright-smoke` : parcours navigateur ;
-- `Scan Git history` : recherche de secrets dans l'historique.
+- `Scan Git history` : recherche de secrets dans l'historique ;
+- `Production image smoke` : construction du target `prod`, démarrage réel,
+  API prête et fichiers frontend accessibles.
 
 La configuration GitHub est distincte du code. Pour vérifier son état effectif :
 
@@ -34,6 +36,10 @@ par la configuration existante. Les tests PostgreSQL spécifiques restent requis
 pour leurs invariants et les triggers append-only.
 
 ## Limites de la preuve
+
+Le workflow image conserve pendant sept jours une archive de l'image testée,
+son identifiant Docker, son checksum et la révision source. Le smoke injecte
+des clés éphémères à l'exécution ; elles ne sont pas incluses dans cet artefact.
 
 La protection de branche ne prouve pas à elle seule chaque scénario de panne.
 La qualification doit injecter des régressions dans une PR de test non fusionnée,
