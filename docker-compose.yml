@@ -69,7 +69,7 @@ services:
 
 ###> symfony/mercure-bundle ###
   mercure:
-    image: dunglas/mercure:latest@sha256:d052b374f024754f2e66dcba74bc347cc1d7e453918df5fb728a5eee3ec3b3f1
+    image: dunglas/mercure:latest@sha256:d39aa9bb0a0e02268c5e1d159889602b423089fca9b5593ac89f0378803f68f3
     restart: unless-stopped
     environment:
       SERVER_NAME: ':80'
