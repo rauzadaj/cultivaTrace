@@ -64,7 +64,7 @@ services:
 
 ###> sensiolabs/gotenberg-bundle ###
   gotenberg:
-    image: 'gotenberg/gotenberg:8@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996'
+    image: 'gotenberg/gotenberg:9@sha256:bb1516dc41ef6cfdea4a38101db56613d21238c6e7bd4cc0066c054a83634c1d'
 ###< sensiolabs/gotenberg-bundle ###
 
 ###> symfony/mercure-bundle ###
